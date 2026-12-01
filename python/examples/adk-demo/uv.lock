@@ -240,14 +240,13 @@ wheels = [
 
 [[package]]
 name = "cdp-sdk"
-version = "1.32.0"
+version = "1.53.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aiohttp" },
     { name = "aiohttp-retry" },
     { name = "base58" },
     { name = "cryptography" },
-    { name = "nest-asyncio" },
     { name = "pydantic" },
     { name = "pyjwt" },
     { name = "python-dateutil" },
@@ -256,9 +255,9 @@ dependencies = [
     { name = "urllib3" },
     { name = "web3" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/7f/4f/8cc37e8d7fc80d2a8d3d750c97557ae977bf99fe2d21a08fb54220154267/cdp_sdk-1.32.0.tar.gz", hash = "sha256:8481c5f5564816ff5204a8b4713bf764d4b325028b0f472e6a0fd74df8eef912", size = 325691, upload-time = "2025-09-09T20:07:54.062Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/d8/13/9c7b7093f5618ab00be1baad4aeea01a963f2008e541dae84f3fb21235b3/cdp_sdk-1.53.0.tar.gz", hash = "sha256:21ec9e7c2aecc5e167bd6f9014ae4c394a49205ac64fd51737298edae4928699", size = 805364, upload-time = "2026-11-10T21:41:29.418Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/74/86/3e071e8b1c7cddc554b899a2df44dca9ffe38c68073ef5a959ff809bf564/cdp_sdk-1.32.0-py3-none-any.whl", hash = "sha256:e9670654809326fe3a5c21499ed37065fe55df51b97bb2e36910e2630bd46466", size = 827823, upload-time = "2025-09-09T20:07:52.426Z" },
+    { url = "https://files.pythonhosted.org/packages/0a/85/94cb39c2149903a509dcd704522467b41ce0eceedf99ad0035bb5789db7f/cdp_sdk-1.53.0-py3-none-any.whl", hash = "sha256:bff1a09dcf695dc268912da6206173bfaf3485d70b5504882d117797e8c1b4dd", size = 2642581, upload-time = "2026-11-10T21:41:27.254Z" },
 ]
 
 [[package]]
@@ -1526,15 +1525,6 @@ wheels = [
 ]
 
 [[package]]
-name = "nest-asyncio"
-version = "1.6.0"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/83/f8/51569ac65d696c8ecbee95938f89d4abf00f47d58d48f6fbabfe8f0baefe/nest_asyncio-1.6.0.tar.gz", hash = "sha256:6f172d5449aca15afd6c646851f4e31e02c598d553a667e38cafa997cfec55fe", size = 7418, upload-time = "2024-01-21T14:25:19.227Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/a0/c4/c2971a3ba4c6103a3d10c4b0f24f461ddc027f0f09763220cf35ca1401b3/nest_asyncio-1.6.0-py3-none-any.whl", hash = "sha256:87af6efd6b5e897c81050477ef65c62e2b2f35d51703cae01aff2905b1852e1c", size = 5195, upload-time = "2024-01-21T14:25:17.223Z" },
-]
-
-[[package]]
 name = "numpy"
 version = "2.3.3"
 source = { registry = "https://pypi.org/simple" }
@@ -2470,11 +2460,11 @@ wheels = [
 
 [[package]]
 name = "urllib3"
-version = "2.3.0"
+version = "2.8.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/aa/63/e53da845320b757bf29ef6a9062f5c669fe997973f966045cb019c3f4b66/urllib3-2.3.0.tar.gz", hash = "sha256:f8c5449b3cf0861679ce7e0503c7b44b5ec981bec0d1d3795a07f1ba96f0204d", size = 307268, upload-time = "2024-12-22T07:47:30.032Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/e3/05/b17359e1cefb4f909b5e40b1b90a496d987258916dbbf88e842c729f510e/urllib3-2.8.0.tar.gz", hash = "sha256:63bf2ead4c879426ebf22ef2a781eeb4aa3b4ae798a0435506f8687fd5bb9b63", size = 458972, upload-time = "2026-09-15T19:29:36.253Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/c8/19/4ec628951a74043532ca2cf5d97b7b14863931476d117c471e8e2b1eb39f/urllib3-2.3.0-py3-none-any.whl", hash = "sha256:1cee9ad369867bfdbbb48b7dd50374c0967a0bb7710050facf0dd6911440e3df", size = 128369, upload-time = "2024-12-22T07:47:28.074Z" },
+    { url = "https://files.pythonhosted.org/packages/92/9d/c4e665119135114480843e7ab388fa94d8480650450e6f8e26b70d323a4c/urllib3-2.8.0-py3-none-any.whl", hash = "sha256:0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3", size = 135717, upload-time = "2026-09-15T19:29:34.577Z" },
 ]
 
 [[package]]
