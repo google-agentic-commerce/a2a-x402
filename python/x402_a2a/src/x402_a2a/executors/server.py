@@ -60,18 +60,35 @@ class x402ServerExecutor(x402BaseExecutor, metaclass=ABCMeta):
         )
     """
 
+    # Default cap on outstanding (quoted-but-unpaid) tasks per executor
+    # instance. Oldest entries are evicted FIFO once the cap is reached so
+    # abandoned quotes cannot grow memory without bound.
+    _MAX_PENDING_QUOTES: int = 1000
+
     def __init__(
         self,
         delegate: AgentExecutor,
         config: x402ExtensionConfig,
+        max_pending_quotes: Optional[int] = None,
     ):
         """Initialize server executor.
 
         Args:
             delegate: Underlying agent executor for business logic
             config: x402 extension configuration
+            max_pending_quotes: Maximum number of outstanding (quoted-but-unpaid)
+                tasks retained per executor instance before oldest entries are
+                evicted FIFO. Defaults to ``_MAX_PENDING_QUOTES``.
         """
+        cap = (
+            self._MAX_PENDING_QUOTES
+            if max_pending_quotes is None
+            else max_pending_quotes
+        )
+        if cap <= 0:
+            raise ValueError("max_pending_quotes must be positive")
         super().__init__(delegate, config)
+        self._max_pending_quotes = cap
         self._payment_requirements_store: Dict[str, List[PaymentRequirements]] = {}
 
     @abstractmethod
@@ -358,7 +375,7 @@ class x402ServerExecutor(x402BaseExecutor, metaclass=ABCMeta):
         error_message = str(exception)
 
         # Store payment requirements for later correlation
-        self._payment_requirements_store[task.id] = accepts_array
+        self._store_payment_requirements(task.id, accepts_array)
 
         payment_required = x402PaymentRequiredResponse(
             x402_version=1, accepts=accepts_array, error=error_message
@@ -369,6 +386,18 @@ class x402ServerExecutor(x402BaseExecutor, metaclass=ABCMeta):
 
         # Send the payment required response
         await event_queue.enqueue_event(task)
+
+    def _store_payment_requirements(
+        self, task_id: str, accepts_array: List[PaymentRequirements]
+    ) -> None:
+        """Stores pending payment requirements, evicting oldest entries at capacity."""
+        # Pop first so re-quoting an existing task refreshes its recency without
+        # evicting an unrelated pending quote.
+        self._payment_requirements_store.pop(task_id, None)
+        while len(self._payment_requirements_store) >= self._max_pending_quotes:
+            oldest_task_id = next(iter(self._payment_requirements_store))
+            del self._payment_requirements_store[oldest_task_id]
+        self._payment_requirements_store[task_id] = accepts_array
 
     async def _fail_payment(
         self, task, error_code: str, error_reason: str, event_queue: EventQueue
