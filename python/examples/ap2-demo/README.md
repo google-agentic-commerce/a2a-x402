@@ -92,6 +92,6 @@ This demo illustrates a complete, secure, and verifiable agent-to-agent transact
 **Step 5: Settlement**
 1.  The Merchant Agent receives the `PaymentMandate` and triggers its `process_payment` tool.
 2.  It reconstructs the `PaymentPayload` and `PaymentRequirements`.
-3.  It calls the `verify()` and then `settle()` methods on the **Mock Facilitator**.
-4.  The Mock Facilitator performs an off-chain signature check and then submits the transaction to the Base Sepolia testnet, completing the payment.
+3.  By default, it calls `verify()` and then `settle()` on the **Local Facilitator** (`LocalFacilitator`).
+4.  `verify()` returns a simulated verification result. `settle()` submits a transaction to the Base Sepolia testnet.
 5.  The Merchant Agent receives the successful settlement response and confirms the purchase is complete.
