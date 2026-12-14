@@ -159,6 +159,19 @@ def process_payment(
     valid_before: Optional[int] = None,
 ) -> PaymentPayload:
     """Creates a PaymentPayload containing a valid EIP-3009 signature."""
+    value = int(requirements.max_amount_required)
+    if value < 0:
+        raise ValueError(
+            f"PaymentRequirements.max_amount_required ({value}) must be non-negative"
+        )
+    if max_value is not None:
+        if max_value < 0:
+            raise ValueError(f"max_value ({max_value}) must be non-negative")
+        if value > max_value:
+            raise ValueError(
+                f"PaymentRequirements.max_amount_required ({value}) exceeds client "
+                f"max_value cap ({max_value}); refusing to sign"
+            )
 
     rpc_url = os.getenv("RPC_URL", "https://sepolia.base.org")
     w3 = Web3(Web3.HTTPProvider(rpc_url))
@@ -174,7 +187,7 @@ def process_payment(
     auth_data = {
         "from_": account.address,
         "to": requirements.pay_to,
-        "value": int(requirements.max_amount_required),
+        "value": value,
         "valid_after": valid_after if valid_after is not None else 0,
         "valid_before": valid_before
         if valid_before is not None
