@@ -212,10 +212,15 @@ class x402ServerExecutor(x402BaseExecutor, metaclass=ABCMeta):
         task = self.utils.record_payment_verified(task)
         await event_queue.enqueue_event(task)
 
-        # Add the verification status to the task metadata for the delegate agent.
+        # Add the verification status and matched requirement details to the
+        # task metadata so the delegate agent knows which option was paid for.
         if not task.metadata:
             task.metadata = {}
         task.metadata["x402_payment_verified"] = True
+        task.metadata["x402_payment_tier"] = payment_requirements.resource
+        task.metadata["x402_payment_max_amount_required"] = (
+            payment_requirements.max_amount_required
+        )
         logger.info("Set x402_payment_verified=True in task.metadata")
 
         if task.status.message is not None and (
@@ -284,18 +289,79 @@ class x402ServerExecutor(x402BaseExecutor, metaclass=ABCMeta):
         Developers can override this method to implement custom matching logic.
         """
         logger.info("Searching for matching payment requirement...")
-        for requirement in accepts_array:
-            scheme_match = requirement.scheme == payment_payload.scheme
-            network_match = requirement.network == payment_payload.network
+        candidates = [
+            requirement
+            for requirement in accepts_array
+            if requirement.scheme == payment_payload.scheme
+            and requirement.network == payment_payload.network
+        ]
+        if not candidates:
+            logger.warning(
+                "No matching payment requirement found after checking all options."
+            )
+            return None
 
-            if scheme_match and network_match:
-                logger.info("  => Found a matching payment requirement.")
-                return requirement
-
-        logger.warning(
-            "No matching payment requirement found after checking all options."
+        authorization = getattr(
+            getattr(payment_payload, "payload", None), "authorization", None
         )
-        return None
+        if authorization is None:
+            if len(candidates) == 1:
+                logger.info("  => Found a matching payment requirement.")
+                return candidates[0]
+            logger.warning(
+                "Multiple payment requirements matched (scheme, network) without "
+                "authorization details to disambiguate."
+            )
+            return None
+
+        try:
+            authorized_value = int(authorization.value)
+        except (AttributeError, TypeError, ValueError):
+            logger.warning("Invalid authorization value in payment payload.")
+            return None
+        if authorized_value < 0:
+            logger.warning("Negative authorization value in payment payload.")
+            return None
+
+        authorized_to = getattr(authorization, "to", None)
+        if not isinstance(authorized_to, str) or not authorized_to.strip():
+            logger.warning("Missing authorization recipient in payment payload.")
+            return None
+
+        normalized_to = _normalize_hex(authorized_to)
+        candidates = [
+            requirement
+            for requirement in candidates
+            if _normalize_hex(requirement.pay_to) == normalized_to
+        ]
+        if not candidates:
+            logger.warning("No payment requirement matched authorization recipient.")
+            return None
+
+        covered: List[tuple[int, PaymentRequirements]] = []
+        for requirement in candidates:
+            try:
+                required_amount = int(requirement.max_amount_required)
+            except (TypeError, ValueError):
+                continue
+            if 0 <= required_amount <= authorized_value:
+                covered.append((required_amount, requirement))
+
+        if not covered:
+            logger.warning(
+                "Authorized value %s does not cover any offered requirement.",
+                authorized_value,
+            )
+            return None
+
+        _, selected = max(covered, key=lambda item: item[0])
+        logger.info(
+            "  => Found a matching payment requirement (resource=%s, "
+            "max_amount_required=%s).",
+            selected.resource,
+            selected.max_amount_required,
+        )
+        return selected
 
     def _extract_payment_requirements_from_context(
         self, task: Task, context: RequestContext
@@ -382,3 +448,8 @@ class x402ServerExecutor(x402BaseExecutor, metaclass=ABCMeta):
         self._payment_requirements_store.pop(task.id, None)
 
         await event_queue.enqueue_event(task)
+
+
+def _normalize_hex(value: str) -> str:
+    """Normalizes hex addresses to lowercase without a 0x prefix."""
+    return value.strip().lower().removeprefix("0x")
