@@ -12,9 +12,9 @@ This scheme facilitates feeless, instant, single-block payments using Nano's blo
 
 - **Feeless**: Zero transaction fees at the protocol level — every amount arrives in full.
 - **Instant Settlement**: Sub-second block confirmation on a live mainnet with no mempool, no reorg window, and no minimum confirmations.
-- **Self-Verifying Proof**: A Nano block can be independently verified from its bytes alone — no hosted call, no special library, just an ed25519-blake2b signature check against the claimed account's current frontier.
+- **Self-Verifying Block**: The block's hash and signature are checked from its bytes alone (an ed25519-blake2b signature over the blake2b block hash); the facilitator then reads the payer's frontier and confirmed balance from a Nano node.
 - **Single-Use by Construction**: A Nano send block consumes its source account's previous head, so the same block cannot be replayed on a different state. Duplicate-submission is also caught at the network level.
-- **Green**: Nano's block lattice uses a fraction of a watt per transaction — no proof-of-work (except the optional work at ~0.1s on consumer hardware, which the sender can precompute offline) and no ordering contest.
+- **Low energy**: no mining and no ordering contest. Each block carries a small anti-spam proof-of-work, which the sender can precompute or, when the facilitator offers it, leave to the facilitator.
 
 ## Protocol Flow Overview
 
@@ -54,10 +54,10 @@ sequenceDiagram
 ```json
 {
   "scheme": "exact",
-  "network": "nano",
-  "maxAmountRequired": "100000000000000000000000000000000",
+  "network": "nano:mainnet",
+  "maxAmountRequired": "10000000000000000000000000000",
   "asset": "XNO",
-  "payTo": "nano_3qbq7s3zowpfgh18az1zkskt7edenpuifdysbgjmodsd6czfitqyaf3gw177",
+  "payTo": "nano_3ah94brzdm3e5nzzpstzcyxgkddt3ydgzi4478jshawrh7gtof5sb8twxqxt",
   "resource": "https://api.example.com/ai-inference",
   "description": "GPT-4o inference call",
   "mimeType": "application/json",
@@ -67,10 +67,11 @@ sequenceDiagram
 
 ### Field Descriptions
 
-- `maxAmountRequired`: Payment amount in raw (10^30 raw = 1 XNO). The example shows 100 XNO.
-- `asset`: Always `"XNO"` for Nano mainnet.
+- `network`: The CAIP-2 id `nano:mainnet` (the published Nano scheme also defines `nano:betanet` and `nano:testnet`). This is the same id used by the x402 v2 `exact` scheme on Nano, where the amount field is called `amount`; this document keeps the v1 field names of the other schemes in this directory.
+- `maxAmountRequired`: Payment amount in raw, as an integer string (10^30 raw = 1 XNO). The example shows 0.01 XNO.
+- `asset`: Always `"XNO"`.
 - `payTo`: Nano account address starting with `nano_` (or `xrb_`, legacy prefix). The address carries an embedded blake2b checksum that client and facilitator can validate locally.
-- `extra`: Optional. A Nano facilitator may advertise its `network` block-query endpoint and supported PoW difficulty in `extra.nodeUrl` and `extra.workDifficulty`.
+- `extra`: Optional. `extra.workOptional: true` signals that the facilitator can generate the block's proof-of-work, so the client may send `"work": "0000000000000000"`.
 
 ## `PaymentPayload` Structure
 
@@ -80,18 +81,18 @@ The client submits the signed Nano block as the payload:
 {
   "x402Version": 1,
   "scheme": "exact",
-  "network": "nano",
+  "network": "nano:mainnet",
   "payload": {
     "block": {
       "type": "state",
-      "previous": "F39C7D4B8A9E2F1A3B5C7D9E0F2A4B6C8D1E3F5A7B9C0D2E4F6A8B0C1D3E5F7",
-      "account": "nano_3qbq7s3zowpfgh18az1zkskt7edenpuifdysbgjmodsd6czfitqyaf3gw177",
-      "representative": "nano_1anarcho7hg7b7hbd7w57h7bbw7hbd7w57h7bbw7hbd7w57h7bbw7hbd7w57k",
-      "balance": "899999999999999999999999999999999999999999999999999999999999999",
-      "link": "0F2A4B6C8D1E3F5A7B9C0D2E4F6A8B0C1D3E5F7A9B0C2D4E6F8A0B1C3D5E7F9A2B4C6D8",
-      "link_as_account": "nano_1qbq7s3zowpfgh18az1zkskt7edenpuifdysbgjmodsd6czfitqyaf3gw177",
-      "signature": "ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789",
-      "work": "0000000000000000"
+      "account": "nano_3qgmh14nwztqw4wmcdzy4xpqeejey68chx6nciczwn9abji7ihhum9qtpmdr",
+      "previous": "F47B23107E5F34B2CE06F562B5C435DF72A533251CB414C51B2B62A8F63A00E4",
+      "representative": "nano_1hza3f7wiiqa7ig3jczyxj5yo86yegcmqk3criaz838j91sxcckpfhbhhra1",
+      "balance": "20000000000000000000000000000",
+      "link": "A1E71271F5CC2C1D3FFB675F57BAE92D7A0F96EFC04229A397A398795DAAB479",
+      "link_as_account": "nano_3ah94brzdm3e5nzzpstzcyxgkddt3ydgzi4478jshawrh7gtof5sb8twxqxt",
+      "signature": "<128 hex characters: ed25519-blake2b signature of the block hash>",
+      "work": "<16 hex characters: proof-of-work for previous>"
     }
   }
 }
@@ -103,11 +104,11 @@ The client submits the signed Nano block as the payload:
 - `block.previous`: The hash of the previous block in the sender's account chain. This ties the block to a specific chain state and prevents replay.
 - `block.account`: The Nano address of the payer.
 - `block.representative`: The designated representative of the account (copied from the last block; the payer's own preference).
-- `block.balance`: The NEW balance of the sender's account after the send, in raw units — the facilitator verifies that `previous_balance - balance >= requested_amount`.
-- `block.link`: The destination block hash (64 hex chars) or the destination address encoded as a 32-byte public key.
-- `block.link_as_account`: Human-readable Nano address of the destination (for readability; the link field carries the canonical 32-byte form).
-- `block.signature`: Ed25519 signature of the block hash (blake2b digest of the block contents), signed by the sender's private key.
-- `block.work`: A proof-of-work nonce valid for the block's hash. Barely more than a hashcash stamp at ~0.1s on desktop hardware, precomputed by the sender before submission. The facilitator may generate this on behalf of the client for more responsive payments.
+- `block.balance`: The NEW balance of the sender's account after the send, in raw units. The facilitator verifies that `confirmed_balance - balance` equals the required amount exactly (here 0.03 XNO before, 0.02 XNO after: 0.01 XNO paid).
+- `block.link`: For a send, the destination account's 32-byte public key (64 hex chars).
+- `block.link_as_account`: The same destination as a `nano_` address. It must equal `payTo` and must be the encoding of `link`.
+- `block.signature`: Ed25519 signature (with blake2b-512 in place of SHA-512) of the block hash, made with the sender's private key; 64 bytes, 128 hex chars.
+- `block.work`: Proof-of-work for the block's `previous` hash, meeting the network's send threshold (`fffffff800000000` on mainnet). It can be precomputed before the payment; when the requirements carry `extra.workOptional: true` the client may send `0000000000000000` and the facilitator generates it at settlement.
 
 ## Nano Facilitator Responsibilities
 
@@ -115,29 +116,29 @@ The client submits the signed Nano block as the payload:
 
 The facilitator MUST verify:
 
-1. **Block hash correctness**: Recompute the blake2b digest of the block fields and compare to what the hash of `previous` would confirm.
-2. **Signature**: Validate the Ed25519 signature using the claimed account's public key (derived from the account address).
-3. **Frontier match**: The `previous` hash matches the current frontier of the sender's account chain on the Nano network.
-4. **Balance arithmetic**: The new balance is strictly less than the current balance, and the difference (`current_balance - new_balance`) is at least the amount declared in the payment requirements.
-5. **Work validity**: The work nonce meets the current network difficulty threshold (the facilitator may have already generated it).
-6. **Destination match**: The `link` decodes to the destination specified in `payTo`.
-7. **Replay cache**: The block `previous + signature` pair has not been seen recently (in-memory cache with TTL).
+1. **Scheme, network and asset**: `exact`, a supported Nano network id that equals the requirements' `network`, and `XNO`.
+2. **Signature**: Compute the blake2b hash of the state block and verify the signature against the public key decoded from `account`.
+3. **Destination match**: `link_as_account` equals `payTo` and is the encoding of `link`.
+4. **Not already on the ledger**: `block_info` for the computed hash finds nothing (a block that is already published or confirmed is not a new payment).
+5. **Frontier match**: `previous` equals the account's `frontier` from `account_info` (with `include_confirmed: true`), and that frontier equals `confirmed_frontier`.
+6. **Balance arithmetic**: `confirmed_balance - balance` equals the required amount exactly; a short balance or any other difference is refused.
+7. **Work validity**: `work` meets the network's send threshold, unless the facilitator offered to generate it.
 
 ### Settlement
 
-After verification, the facilitator submits the block to the Nano network. The network confirms it as the next state block of the sender's chain, settling the payment atomically.
+After re-running the verification checks, the facilitator publishes the block with the node RPC `process` action (`subtype: "send"`) and polls `block_info` until `confirmed` is `"true"`, up to `maxTimeoutSeconds`. The settlement response carries the block hash as `transaction`.
 
 Nano has no mempool and no reorg window: once the network confirms the block (typically under 1 second on a healthy node), the payment is final. A second block cannot replace it — the `previous` field has already advanced.
 
 ### Payment Verification (Resource Server)
 
-The resource server does not need Nano-specific logic. It delegates verification to the facilitator via the standard x402 verify call. The facilitator returns a `VerifyResponse` that includes the `blockHash` and `amount_raw` of the submitted block. The resource server can independently confirm the block on any Nano RPC or block explorer using the returned hash.
+The resource server does not need Nano-specific logic. It delegates verification and settlement to the facilitator via the standard x402 calls. The settlement response names the payer account and carries the send block's hash in `transaction`, so the resource server can independently confirm the block on any Nano node (`block_info`) or a block explorer.
 
 ## Security Considerations
 
 - **Client-submitted blocks**: The payer signs the block BEFORE sending it to the resource server and never broadcasts it to the network. This prevents a malicious resource server from re-broadcasting the block to a different destination (the `link` would differ, but the payer checks the requirements before signing). In practice, the client signs only after verifying the `payTo` address, `maxAmountRequired`, and `resource` match the intended payment.
-- **Replay and double-submit**: The `previous` hash ties the block to a specific chain state, so the same signed block cannot be submitted twice to different facilitators — the first acceptance consumes the frontier. A facilitator also runs an in-memory cache on `previous + signature` to reject retries within the same session.
-- **Work generation**: The sender may precompute PoW offline before initiating the payment flow, or request the facilitator to compute it (adding a small latency). The work proves the sender spent computation, but is not a significant cost at current difficulty (~0.1s CPU).
+- **Replay and double-submit**: The `previous` hash ties the block to a specific chain state, so the same signed block can be accepted by the network only once; the `block_info` existence check refuses a block that is already on the ledger.
+- **Work generation**: At the mainnet send threshold, proof-of-work is slow on a CPU without native or GPU code, so clients usually precompute it for their next block or let a facilitator that sets `extra.workOptional` generate it.
 - **No refund mechanism**: Nano has no native refund or reversal (good for the merchant, hard for the buyer). The standard x402 `auth-capture` scheme or an out-of-band resolution is required to return funds after settlement, consistent with `exact` on other feeless/final networks.
 
 ---
@@ -148,6 +149,5 @@ The resource server does not need Nano-specific logic. It delegates verification
 - [Nano Block Lattice Specification](https://docs.nano.org/protocol-design/ledger/)
 - [Nano RPC Protocol](https://docs.nano.org/commands/rpc-protocol/)
 - [x402 Core Protocol Specification](https://github.com/coinbase/x402)
-- [OpenAI Agents Nano SDK (x402 exact)](https://github.com/dhyabi2/openai-agents-nano-x402)
-- [x402nano/exact — TypeScript reference facilitator](https://github.com/x402nano/exact)
-- [Live Nano x402 facilitator](https://facilitator.pursekeeper.dev)
+- [x402nano/schemes — `exact` on Nano (x402 v2)](https://github.com/x402nano/schemes/blob/main/exact.md)
+- [x402nano/exact — TypeScript client, resource server and facilitator](https://github.com/x402nano/exact)
